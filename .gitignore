@@ -9,17 +9,11 @@ venv/
 .idea/
 .vscode/
 .system_generated/
-outputs/embeddings/*.npy
-outputs/models/*.joblib
-# Dataset files
-data/*.csv
+# Raw Excel source files
+data/*.xlsx
 
 # Generated files
 repomix-output.xml
-
-# Generated model and embedding files
-outputs/embeddings/
-outputs/models/
 # Node dependencies
 node_modules/
 frontend/node_modules/

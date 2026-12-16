@@ -33,7 +33,6 @@ COPY ida_module/ ./ida_module/
 COPY backend/ ./backend/
 COPY data/ ./data/
 COPY outputs/ ./outputs/
-COPY docs/PROJECT_DOCUMENTATION.md ./docs/PROJECT_DOCUMENTATION.md
 COPY README.md ./
 COPY --from=frontend-builder /app/frontend/dist ./frontend/dist
 

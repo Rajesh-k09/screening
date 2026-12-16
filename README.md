@@ -25,7 +25,9 @@ The application uses a decoupled full-stack architecture:
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| `GET` | `/api/health` | Backend health check & loaded dataset/embedding counts |
+| `GET` | `/api/health` | Public health check & loaded dataset/embedding counts |
+| `POST` | `/api/auth/login` | Authenticate with `APP_ACCESS_PASSWORD` and receive signed Bearer token |
+| `GET` | `/api/auth/session` | Verify current Bearer token |
 | `GET` | `/api/overview` | Live dataset counts & offer acceptance summary |
 | `GET` | `/api/jobs/categories` | Sorted list of job categories |
 | `GET` | `/api/jobs?category=` | Filtered list of job requisitions |
@@ -40,6 +42,8 @@ The application uses a decoupled full-stack architecture:
 | `POST` | `/api/upload/demo` | Run live screening demo with pre-configured senior engineer profile |
 | `GET` | `/api/analytics/{summary,funnel,monthly,sources,interviews,offers,roles,time}` | Chart-ready JSON for all IDA recruitment analytics |
 | `GET` | `/api/models` | 4-model evaluation metrics, confusion matrices, ROC curves & feature importances |
+| `POST` | `/api/chat` | Recruitment Assistant chatbot (project knowledge + live data, Candidate IDs only) |
+| `DELETE` | `/api/chat/session/{session_id}` | Clear chatbot conversation context |
 
 Interactive Swagger documentation is available at `http://127.0.0.1:8000/docs` when the backend is running.
 
@@ -59,17 +63,13 @@ npm install
 cd ..
 ```
 
-### Step 2: Start Both Servers
-Option A — Use the included launcher script:
-```powershell
-.\run_dev.bat
-```
-
-Option B — Start manually in two PowerShell terminals:
+### Step 2: Configure Access Password & Start Both Servers
+Set `APP_ACCESS_PASSWORD` in your backend terminal (see `.env.example`):
 
 Terminal 1 (FastAPI Backend on port 8000):
 ```powershell
-python -m uvicorn backend.main:app --reload --port 8000
+$env:APP_ACCESS_PASSWORD = "YourStrongWorkspacePassword"
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload --port 8000
 ```
 
 Terminal 2 (React Vite Frontend on port 5173):
@@ -78,11 +78,56 @@ cd frontend
 npm run dev
 ```
 
-Open **`http://localhost:5173`** in your browser.
+Open **`http://localhost:5173`** in your browser and sign in with the password you set.
 
 ---
 
-## 4. Automated Tests & Production Build
+## 4. Deployment Preparation & Docker
+
+### Environment Variables
+- `APP_ENV`: Set to `production` in hosted environments.
+- `APP_ACCESS_PASSWORD`: Shared login password (required).
+- `APP_AUTH_SECRET`: Long random secret for HMAC-SHA256 tokens (required when `APP_ENV=production` so tokens stay valid across restarts/workers).
+- `APP_TOKEN_TTL_SECONDS`: Token lifetime in seconds (default `28800` = 8 hours).
+- `ALLOWED_ORIGINS`: Comma-separated allowed frontend origins (no `*` wildcard).
+- `PORT`: Server port (`7860` for Hugging Face Spaces, `8000` locally).
+- `SERVE_FRONTEND`: Set to `true` when serving `frontend/dist` from FastAPI in a single container.
+- `VITE_API_BASE_URL`: Frontend build-time API origin (leave empty for same-origin Docker or local Vite proxy).
+
+### Docker Build
+```bash
+docker build -t ai-candidate-screening .
+docker run -p 7860:7860 \
+  -e APP_ENV=production \
+  -e APP_ACCESS_PASSWORD="YourStrongPassword" \
+  -e APP_AUTH_SECRET="YourLongRandomSecret" \
+  -e ALLOWED_ORIGINS="https://your-space-url.hf.space" \
+  ai-candidate-screening
+```
+
+### Dataset & Hosting Notes
+- `data/cv.csv` is ~185 MB (exceeds GitHub's 100 MB file limit without Git LFS) and is excluded in `.gitignore`.
+- **Recommended Hosting:** **Hugging Face Spaces (Docker Space, CPU Basic free tier)** provides **16 GB RAM** and **2 vCPU**, which comfortably fits PyTorch, CPU-only `requirements-deploy.txt`, `all-MiniLM-L6-v2`, all 9,544 resumes, and cached `.npy` embeddings, and natively supports large files via Git LFS. Render Free (512 MB RAM) and Railway Free (500 MB RAM) are below the memory footprint required to load PyTorch + Sentence-BERT + full datasets.
+
+### Step-by-Step: Vercel (Frontend) + Hugging Face Spaces (Backend)
+1. **Deploy Backend on Hugging Face Spaces (Docker, CPU Basic Free):**
+   - Create a new Space → choose **Docker** SDK → **CPU Basic (Free)**.
+   - Ensure the Space `README.md` includes YAML frontmatter (`sdk: docker` and `app_port: 7860`).
+   - Track `data/*.csv`, `outputs/embeddings/*.npy`, `outputs/cleaned_data/*.csv`, and `outputs/models/*` with **Git LFS** when pushing to the Hugging Face Space repository.
+   - In Space **Settings → Variables and secrets**, set:
+     - `APP_ENV` = `production`
+     - `SERVE_FRONTEND` = `true` (or `false` when using Vercel only)
+     - `ALLOWED_ORIGINS` = `https://<your-vercel-app>.vercel.app`
+     - **Secrets:** `APP_ACCESS_PASSWORD` and `APP_AUTH_SECRET` (use fresh, strong random values).
+2. **Deploy Frontend on Vercel (Hobby Free Plan, non-commercial):**
+   - Import the repo in Vercel → set **Root Directory** to `frontend`.
+   - **Build Command:** `npm run build` | **Output Directory:** `dist` (`frontend/vercel.json` handles SPA routing).
+   - Add Environment Variable: `VITE_API_BASE_URL` = `https://<your-hf-space>.hf.space` (no trailing slash).
+   - Deploy and update `ALLOWED_ORIGINS` on Hugging Face Spaces with your final Vercel URL.
+
+---
+
+## 5. Automated Tests & Production Build
 
 Run the full Python test suite (AI modules, IDA modules, legacy dashboard tests, and FastAPI `TestClient` integration tests):
 ```powershell
@@ -98,7 +143,7 @@ npm run build
 
 ---
 
-## 5. Five Dashboard Pages (1:1 Feature Parity)
+## 6. Five Dashboard Pages (1:1 Feature Parity)
 
 1. **Project Overview (`/`)**: Executive KPIs, Offer Decision Summary stacked bar, Core Platform Modules, and System Workflow.
 2. **AI Resume Screening (`/screening`)**: Category/job selector, Top-N ranked table with Semantic Match progress bars, Candidate Inspector, Recruiter Match Review audit form, Active Learning Uncertainty Queue (Pending/Reviewed), and TF-IDF vs. SBERT scatter comparison.
@@ -108,7 +153,7 @@ npm run build
 
 ---
 
-## 6. Responsible AI & Ethical Standards
+## 7. Responsible AI & Ethical Standards
 
 1. **Demographic Proxy Elimination**: Age, gender, race, nationality, and personal demographic attributes are strictly excluded from all scoring and modeling pipelines.
 2. **Advisory Decision Support**: Similarity scores measure contextual text relevance, not hiring suitability. Recruiters retain full decision authority.

@@ -278,3 +278,33 @@ export interface ModelComparisonResponse {
   test_accepted_count: number;
   test_rejected_count: number;
 }
+
+export interface ChatRequest {
+  message: string;
+  session_id?: string | null;
+}
+
+export interface ChatResponse {
+  session_id: string;
+  reply: string;
+  intent: string;
+  sources: string[];
+  advisory_note: string;
+}
+
+export interface ChatSessionClearResponse {
+  session_id: string;
+  cleared: boolean;
+}
+
+export interface AuthLoginResponse {
+  access_token: string;
+  token_type: string;
+  expires_at: number;
+  expires_in: number;
+}
+
+export interface AuthSessionResponse {
+  authenticated: boolean;
+  expires_at: number;
+}

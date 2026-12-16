@@ -292,3 +292,37 @@ class ModelComparisonResponse(BaseModel):
     test_sample_count: int
     test_accepted_count: int
     test_rejected_count: int
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(..., min_length=1, max_length=1000)
+    session_id: Optional[str] = Field(default=None, max_length=128)
+
+
+class ChatResponse(BaseModel):
+    session_id: str
+    reply: str
+    intent: str
+    sources: List[str]
+    advisory_note: str
+
+
+class ChatSessionClearResponse(BaseModel):
+    session_id: str
+    cleared: bool
+
+
+class AuthLoginRequest(BaseModel):
+    password: str = Field(..., min_length=1, max_length=256)
+
+
+class AuthLoginResponse(BaseModel):
+    access_token: str
+    token_type: str
+    expires_at: int
+    expires_in: int
+
+
+class AuthSessionResponse(BaseModel):
+    authenticated: bool
+    expires_at: int

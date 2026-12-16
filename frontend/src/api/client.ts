@@ -1,6 +1,11 @@
 import type {
   AnalyticsSummaryResponse,
+  AuthLoginResponse,
+  AuthSessionResponse,
   CandidateDetailResponse,
+  ChatRequest,
+  ChatResponse,
+  ChatSessionClearResponse,
   FeedbackEntry,
   FeedbackRequest,
   FunnelStage,
@@ -21,8 +26,52 @@ import type {
   UploadScreenResponse,
 } from "./types";
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
+
+function apiUrl(path: string): string {
+  return `${API_BASE_URL}${path}`;
+}
+
+const AUTH_TOKEN_KEY = "recruitment_suite_auth_token";
+type UnauthorizedListener = (message?: string) => void;
+let unauthorizedListener: UnauthorizedListener | null = null;
+
+export function getAuthToken(): string | null {
+  try {
+    return window.sessionStorage.getItem(AUTH_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthToken(token: string): void {
+  try {
+    window.sessionStorage.setItem(AUTH_TOKEN_KEY, token);
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function clearAuthToken(): void {
+  try {
+    window.sessionStorage.removeItem(AUTH_TOKEN_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export function onUnauthorized(listener: UnauthorizedListener | null): void {
+  unauthorizedListener = listener;
+}
+
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
+  const token = getAuthToken();
+  const headers = new Headers(init?.headers ?? {});
+  if (token && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
+  const res = await fetch(apiUrl(url), { ...init, headers });
   if (!res.ok) {
     let msg = `Request failed (${res.status})`;
     try {
@@ -32,6 +81,10 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
     } catch {
       // keep default status error
     }
+    if (res.status === 401 && url !== "/api/auth/login") {
+      clearAuthToken();
+      unauthorizedListener?.(msg);
+    }
     throw new Error(msg);
   }
   return (await res.json()) as T;
@@ -39,6 +92,13 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   health: () => fetchJson<HealthResponse>("/api/health"),
+  login: (password: string) =>
+    fetchJson<AuthLoginResponse>("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password }),
+    }),
+  verifySession: () => fetchJson<AuthSessionResponse>("/api/auth/session"),
   overview: () => fetchJson<OverviewResponse>("/api/overview"),
 
   jobCategories: () => fetchJson<string[]>("/api/jobs/categories"),
@@ -100,4 +160,16 @@ export const api = {
   analyticsTime: () => fetchJson<TimeAnalysisResponse>("/api/analytics/time"),
 
   modelsComparison: () => fetchJson<ModelComparisonResponse>("/api/models"),
+
+  sendChatMessage: (payload: ChatRequest) =>
+    fetchJson<ChatResponse>("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  clearChatSession: (sessionId: string) =>
+    fetchJson<ChatSessionClearResponse>(
+      `/api/chat/session/${encodeURIComponent(sessionId)}`,
+      { method: "DELETE" }
+    ),
 };

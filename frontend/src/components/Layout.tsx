@@ -7,6 +7,7 @@ import {
   FileUp,
   GitCompare,
   LayoutDashboard,
+  LogOut,
   Menu,
   Search,
   Sparkles,
@@ -22,7 +23,13 @@ const NAV_ITEMS = [
   { to: "/models", label: "Model Comparison", icon: GitCompare },
 ];
 
-export function Layout({ children }: { children: ReactNode }) {
+export function Layout({
+  children,
+  onLogout,
+}: {
+  children: ReactNode;
+  onLogout?: () => void;
+}) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const { data: overview } = useQuery({
@@ -115,8 +122,20 @@ export function Layout({ children }: { children: ReactNode }) {
       </div>
 
       {/* Footer */}
-      <div className="mt-auto pt-5 text-center text-[#929FB1] text-[0.68rem] leading-relaxed">
-        Final College Demonstration Project
+      <div className="mt-auto pt-5 space-y-3">
+        {onLogout && (
+          <button
+            type="button"
+            onClick={onLogout}
+            className="flex w-full items-center justify-center gap-2 rounded-[10px] border border-[#E2E8F0] bg-white/80 px-3 py-2 text-xs font-semibold text-[#475569] transition hover:border-[#CBD5E1] hover:bg-white hover:text-[#243B60]"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span>Sign Out</span>
+          </button>
+        )}
+        <div className="text-center text-[#929FB1] text-[0.68rem] leading-relaxed">
+          Final College Demonstration Project
+        </div>
       </div>
     </div>
   );

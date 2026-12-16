@@ -18,6 +18,9 @@ from backend.main import app
 class TestFastAPIBackend(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls._prev_password = os.environ.get("APP_ACCESS_PASSWORD")
+        os.environ["APP_ACCESS_PASSWORD"] = "test-suite-password-2026"
+
         cls._feedback_backup = None
         if os.path.exists(FEEDBACK_FILE):
             with open(FEEDBACK_FILE, "rb") as f:
@@ -25,6 +28,12 @@ class TestFastAPIBackend(unittest.TestCase):
 
         cls.client_ctx = TestClient(app)
         cls.client = cls.client_ctx.__enter__()
+        login_resp = cls.client.post(
+            "/api/auth/login", json={"password": "test-suite-password-2026"}
+        )
+        assert login_resp.status_code == 200
+        token = login_resp.json()["access_token"]
+        cls.client.headers.update({"Authorization": f"Bearer {token}"})
 
         jobs_resp = cls.client.get("/api/jobs")
         assert jobs_resp.status_code == 200
@@ -34,6 +43,10 @@ class TestFastAPIBackend(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.client_ctx.__exit__(None, None, None)
+        if cls._prev_password is None:
+            os.environ.pop("APP_ACCESS_PASSWORD", None)
+        else:
+            os.environ["APP_ACCESS_PASSWORD"] = cls._prev_password
         if cls._feedback_backup is not None:
             with open(FEEDBACK_FILE, "wb") as f:
                 f.write(cls._feedback_backup)

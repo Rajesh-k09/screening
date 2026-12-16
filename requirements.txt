@@ -1,9 +1,8 @@
---index-url https://download.pytorch.org/whl/cpu
---extra-index-url https://pypi.org/simple
 pandas>=2.0.0
 numpy>=1.24.0
 scikit-learn>=1.2.0
-torch>=2.0.0
+torch @ https://download-r2.pytorch.org/whl/cpu/torch-2.9.1%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl ; sys_platform == "linux"
+torch>=2.0.0 ; sys_platform != "linux"
 sentence-transformers>=2.2.0
 pymupdf>=1.23.0
 python-docx>=0.8.11

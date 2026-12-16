@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+data/*.xlsx
+tests/
+dashboard/
+legacy_streamlit/
+app.py
+outputs/charts/
+frontend/node_modules/
+frontend/dist/

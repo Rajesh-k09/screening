@@ -4,7 +4,12 @@
     "app": {
       "root": ".",
       "framework": "fastapi",
-      "entrypoint": "backend.main:app"
+      "entrypoint": "backend.main:app",
+      "functions": {
+        "backend/main.py": {
+          "excludeFiles": "{frontend/**,tests/**,legacy_streamlit/**,dashboard/**,data/*.xlsx}"
+        }
+      }
     },
     "frontend": {
       "root": "frontend",
